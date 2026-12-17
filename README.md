@@ -7,10 +7,34 @@ be added over time without breaking old readers.
 
 ## Swift 5.3+ on 64-bit platforms
 
-Use the Greenpack library target in Package.swift. Generate a schema with
-`node gen/generate.js Wire wire.go >Wire.swift` and include that file in
-your application target. The runtime uses only the Swift standard library.
-For a Hello struct with a string field Name, use the following code.
+The schema tells the codec which fields to write and how to interpret
+them. For example, this Go declaration associates the field `Name` with
+the wire key `Name_zid00_str` and a string value.
+
+```go
+package wire
+
+type Hello struct {
+    Name string `zid:"0"`
+}
+```
+
+You can supply that table directly in Swift with
+`let codec = Greenpack(["Hello 1 Name:Name_zid00_str:str"])`.
+The row gives the struct name, number of zids and a field entry in
+`name:key:type` order.
+
+To share the Go definition, save it as `wire.go` and generate the table
+using the Swift compiler. Rerun the generator when the schema changes.
+
+```sh
+make generator
+.build/greenpack-gen Wire wire.go >Wire.swift
+```
+
+Swift Package Manager also provides the executable as `greenpack-gen`.
+Include the generated file in your application target and link the
+Greenpack library. The runtime uses only the Swift standard library.
 
 ```swift
 import Greenpack
@@ -30,9 +54,8 @@ every field. Codec errors throw Failure with kind and offset.
 
 ## Schemas and compatibility
 
-The generator uses Node.js 18+ and includes the Go lexer, parser and schema
-model from greenpack-js under the same MIT license. Pass one or more files
-from one Go package. Use trusted schemas. Supported fields match the Rust
+The native generator reads one or more trusted Go source files from a
+single package. It parses declarations without running Go. Supported fields match the Rust
 and JavaScript ports, including unsigned integers, bool, string, binary,
 fixed byte arrays, time.Time, time.Duration, nested structs, named types
 and slices. Unsupported types such as pointers and maps fail generation.
@@ -43,7 +66,8 @@ re-encoding with an older schema can lose fields. Lenient decoding accepts
 one object and reports bytes consumed. Both modes reject malformed UTF-8
 string values in the final record. Lenient mode also limits nesting and slice allocation.
 
-Run `make test` with Node.js and gzip installed. The tests include 32,034 inputs from
+Run `make test` with gzip installed. The tests regenerate and compare both
+schema files, check invalid declarations and exercise 32,034 inputs from
 greenpack-rs/test_vectors/greenpack (Go, Rust and JavaScript), checking
 bytes, lenient results and strict error kinds and offsets. To refresh
 the combined fixture from a sibling checkout run
@@ -55,4 +79,5 @@ With all five repositories checked out as siblings, run
 `bash ../greenpack-rs/compat/all-languages.sh` for the cross-language
 suite. It regenerates Go reference data, checks the bundled fixtures,
 runs each compatibility suite and compares a second seeded corpus.
-This additionally requires Go, Cargo, Java 17+ and Swift 5.3+.
+The five-language suite requires Go, Cargo, Java 17+, Swift 5.3+ and
+Node.js for the JavaScript implementation only.
