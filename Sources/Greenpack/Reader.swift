@@ -144,6 +144,7 @@ final class Reader {
             var previous = Record()
             if case .record(let obj)? = old { previous = obj }
             return .record(try record(name, previous, depth))
+        case .map(let key, let elem): return try map(key, elem, depth)
         case .array(let elem):
             let n = try count(.array)
             var previous = [Value]()

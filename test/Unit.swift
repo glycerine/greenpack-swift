@@ -10,6 +10,17 @@ func expectFailure(_ kind: String, _ run: () throws -> Void) throws {
 }
 
 func unitTests() throws {
+    let maps = Mapcases.codec
+    var table = try maps.zero("Table")
+    let counts: [MapKey: Value] = [.string("é"): .uint(1), .string("e\u{301}"): .uint(2)]
+    check(counts.count == 2, "UTF-8 key identity")
+    table["Counts"] = .map(counts)
+    let first = try maps.encode("Table", table)
+    check(try maps.decodeLenient("Table", first).value == table, "ordinary map")
+    check(try maps.decodeStrict("Table", maps.encodeStrict("Table", table)) == table, "canonical map")
+    table["Small"] = .map([.int(-129): .uint(1)])
+    try expectFailure("Type") { _ = try maps.encodeStrict("Table", table) }
+
     let codec = Greenpack(["A 3 X:X_zid00_u64:u64 S:S_zid01_str:str B:B_zid02_bin:bin"])
     var v = try codec.zero("A")
     check(try codec.encode("A", v) == [128], "empty")

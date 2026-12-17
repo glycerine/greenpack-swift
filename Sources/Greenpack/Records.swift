@@ -75,7 +75,7 @@ extension Reader {
         for _ in 0..<total {
             let at = pos
             guard let index = try keyIndex(schema, &last, at) else {
-                if strict { try skipStrict(depth + 1) }
+                if strict { try skipStrict(depth + 1, b[at..<pos].suffix(4).elementsEqual("_map".utf8)) }
                 else { try skipLenient() }
                 continue
             }
@@ -98,11 +98,11 @@ extension Reader {
         return result
     }
 
-    func skipStrict(_ depth: Int) throws {
+    func skipStrict(_ depth: Int, _ ordinary: Bool = false) throws {
         guard depth < 64 else { throw Failure("Depth", pos) }
         switch try peek() {
         case 0...127, 204...207: _ = try uint(64)
-        case 128...143, 222, 223: _ = try record(nil, [:], depth)
+        case 128...143, 222, 223: try skipMap(depth, ordinary)
         case 144...159, 220, 221:
             let n = try count(.array)
             for _ in 0..<n { try skipStrict(depth + 1) }

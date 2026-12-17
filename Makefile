@@ -12,3 +12,4 @@ test: generator
 	swiftc -O -module-cache-path "$(CACHE)" -module-name Greenpack -emit-library -static -emit-module -emit-module-path .build/tests/Greenpack.swiftmodule Sources/Greenpack/*.swift -o .build/tests/libGreenpack.a
 	swiftc -O -module-cache-path "$(CACHE)" -I .build/tests -L .build/tests -lGreenpack test/*.swift -o .build/tests/run
 	gzip -dc test/vectors.gz | .build/tests/run
+	.build/tests/run 365 <test/maps.txt

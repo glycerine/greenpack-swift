@@ -18,7 +18,7 @@ func vector(_ line: String, _ number: Int) throws {
     let parts = line.split(separator: "|")
     let row = parts[0].split(separator: " ", omittingEmptySubsequences: false)
     let names = row[0].split(separator: ".")
-    let codec = names[0] == "gocompat" ? Gocompat.codec : Deleg3.codec
+    let codec = names[0] == "mapcases" ? Mapcases.codec : names[0] == "gocompat" ? Gocompat.codec : Deleg3.codec
     let name = String(names[1])
     let input = unhex(row[1])
     let golden = row.count == 2
@@ -27,7 +27,7 @@ func vector(_ line: String, _ number: Int) throws {
     do {
         let (value, consumed) = try codec.decodeLenient(name, input)
         check(want == "ok", context + " unexpected lenient acceptance")
-        let re = try codec.encode(name, value)
+        let re = try codec.encodeStrict(name, value)
         check(re == (golden ? input : unhex(row[4])), context + " lenient bytes")
         check(input.count - consumed == (golden ? 0 : Int(row[3])!), context + " rest")
     } catch let e as Failure {
@@ -36,7 +36,7 @@ func vector(_ line: String, _ number: Int) throws {
     }
     do {
         let value = try codec.decodeStrict(name, input)
-        let re = try codec.encode(name, value)
+        let re = try codec.encodeStrict(name, value)
         let strict = parts[1].split(separator: " ")
         check(strict[0] == "ok", context + " strict accepted, expected \(parts[1])")
         check(re == (strict[1] == "=" ? input : unhex(strict[1])), context + " strict bytes")

@@ -3,7 +3,7 @@ public typealias Record = [String: Value]
 public enum Value: Equatable {
     case uint(UInt64), bool(Bool), string(String), bytes([UInt8])
     case time(seconds: Int64, nanos: UInt32), duration(Int64)
-    case array([Value]), record(Record)
+    case array([Value]), record(Record), map([MapKey: Value])
 
     public static let zeroTime = Value.time(seconds: -62135596800, nanos: 0)
 
@@ -13,6 +13,7 @@ public enum Value: Equatable {
         case .string(let s): return s.isEmpty
         case .bytes(let b): return b.isEmpty
         case .array(let a): return a.isEmpty
+        case .map(let m): return m.isEmpty
         case .time: return self == .zeroTime
         default: return false
         }
@@ -30,7 +31,7 @@ public struct Failure: Error {
 
 indirect enum FieldType: Equatable {
     case uint(Int), bool, str, bin, fixed(Int), time, dur, skip
-    case array(FieldType), record(String)
+    case array(FieldType), record(String), map(KeyType, FieldType)
 
     init(_ text: Substring) {
         switch text {
@@ -42,6 +43,9 @@ indirect enum FieldType: Equatable {
         case "skip": self = .skip
         default:
             switch text.first {
+            case "m":
+                let parts = text.dropFirst().split(separator: ";", maxSplits: 1)
+                self = .map(KeyType(parts[0]), FieldType(parts[1]))
             case "@": self = .record(String(text.dropFirst()))
             case "#": self = .fixed(Int(text.dropFirst())!)
             case "[": self = .array(FieldType(text.dropFirst(2)))
@@ -115,6 +119,7 @@ public final class Greenpack {
         case .time: return .zeroTime
         case .dur: return .duration(0)
         case .array: return .array([])
+        case .map: return .map([:])
         case .record(let name): return .record(try zero(name))
         case .skip: throw Failure("Schema", 0)
         }
@@ -125,7 +130,7 @@ public final class Greenpack {
         case .uint(let bits): return bits / 8
         case .bool: return 1
         case .time: return 16
-        case .dur: return 8
+        case .dur, .map: return 8
         case .fixed(let n): return n
         case .record(let name):
             let n = schemas[name]!.fields.reduce(0) { $0 + cost($1.type) }
@@ -137,6 +142,13 @@ public final class Greenpack {
 
     public func encode(_ name: String, _ value: Record) throws -> [UInt8] {
         var w = Writer()
+        try w.write(self, .record(name), .record(value))
+        return w.bytes
+    }
+
+    public func encodeStrict(_ name: String, _ value: Record) throws -> [UInt8] {
+        var w = Writer()
+        w.strict = true
         try w.write(self, .record(name), .record(value))
         return w.bytes
     }

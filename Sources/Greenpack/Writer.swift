@@ -28,6 +28,7 @@ func uintWidth(_ n: UInt64) -> Int {
 
 struct Writer {
     var bytes = [UInt8]()
+    var strict = false
 
     mutating func be(_ n: UInt64, _ width: Int) {
         for i in (0..<width).reversed() {
@@ -53,7 +54,7 @@ struct Writer {
         case (.fixed(let n), .bytes(let b)) where n == b.count: break
         case (.uint(let bits), .uint(let n)) where n >> bits == 0: break
         case (.time, .time(_, let nanos)) where nanos < 1000000000: break
-        case (.array, .array), (.dur, .duration), (.str, .string),
+        case (.map, .map), (.array, .array), (.dur, .duration), (.str, .string),
              (.bin, .bytes), (.record, .record), (.bool, .bool): break
         default: throw Failure("Type", bytes.count)
         }
@@ -73,6 +74,20 @@ struct Writer {
             for (f, item) in fields {
                 bytes.append(contentsOf: f.encoded)
                 try write(codec, f.type, item)
+            }
+        case (.map(let type, let elem), .map(let m)):
+            guard m.count <= UInt32.max else { throw Failure("TooLarge", bytes.count) }
+            header(.map, m.count)
+            if strict {
+                for (key, value) in m.sorted(by: { $0.key.before($1.key) }) {
+                    try mapKey(type, key)
+                    try write(codec, elem, value)
+                }
+            } else {
+                for (key, value) in m {
+                    try mapKey(type, key)
+                    try write(codec, elem, value)
+                }
             }
         case (.array(let elem), .array(let a)):
             guard a.count <= UInt32.max else { throw Failure("TooLarge", bytes.count) }

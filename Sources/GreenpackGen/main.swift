@@ -232,6 +232,14 @@ final class Compiler {
     func resolve(_ ts: [String], _ depth: Int = 0) throws -> Wire {
         guard depth <= 32, let first = ts.first else { throw Diagnostic("invalid or recursive type") }
         let text = ts.joined()
+        if first == "map" && ts.count >= 5 && ts[1] == "[" && ts[3] == "]" {
+            let key = ts[2]
+            guard ["string","byte","int","int8","int16","int32","int64","uint","uint8","uint16","uint32","uint64"].contains(key)
+            else { throw Diagnostic("unsupported map key " + key) }
+            let value = try resolve(Array(ts.dropFirst(4)), depth+1)
+            guard value.type != "skip" else { throw Diagnostic("unsupported map value") }
+            return Wire("m" + key + ";" + value.type, "map")
+        }
         if let w = primitives[text] { return w }
         if ts.count == 3 && time.contains(first) && ts[1] == "." {
             if ts[2] == "Time" { return Wire("time", "tim") }
