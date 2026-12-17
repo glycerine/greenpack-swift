@@ -5,19 +5,48 @@ msgpack2 in which every struct is a map whose keys carry the field name, a
 stable field number (zid) and a type clue: `BankID_zid05_ary`. Fields can
 be added over time without breaking old readers.
 
-greenpack-java stands alone: it needs no Go to build, generate code or run
-its tests. It writes **the same bytes** as Go greenpack v0.545.0, and reads
-in two modes:
+## Swift 5.3+ on 64-bit platforms
 
-- **strict**: the security profile. Exactly one encoding of each value is
-  accepted, so a message cannot be re-encoded into a different byte string
-  with the same meaning. Go has the same
-  decoder: `greenpack -strict` generates `UnmarshalMsgStrict`.
-- **lenient**: accepts what Go greenpack's decoders accept, with the values
-  they produce.
+Use the Greenpack library target in Package.swift. Generate a schema with
+`node gen/generate.js Wire wire.go >Wire.swift` and include that file in
+your application target. The runtime uses only the Swift standard library.
+For a Hello struct with a string field Name, use the following code.
 
+```swift
+import Greenpack
 
-----------
-Copyright (C) 2026 Jason E. Aten, Ph.D.
+let codec = Wire.codec
+var hello = try codec.zero("Hello")
+hello["Name"] = .string("world")
+let bytes = try codec.encode("Hello", hello)
+let back = try codec.decodeStrict("Hello", bytes)
+let first = try codec.decodeLenient("Hello", bytes)
+```
 
-License: MIT (see the LICENSE file).
+Record is a dictionary from Go field names to Value. Use .uint for unsigned
+integers, .duration for signed nanoseconds, .time for Unix seconds and nanos,
+.bool, .string, .bytes, .array and .record. Start with zero to populate
+every field. Codec errors throw Failure with kind and offset.
+
+## Schemas and compatibility
+
+The generator uses Node.js 18+ and includes the Go lexer, parser and schema
+model from greenpack-js under the same MIT license. Pass one or more files
+from one Go package. Use trusted schemas. Supported fields match the Rust
+and JavaScript ports, including unsigned integers, bool, string, binary,
+fixed byte arrays, time.Time, time.Duration, nested structs, named types
+and slices. Unsupported types such as pointers and maps fail generation.
+
+Strict decoding checks canonical forms, field order, Critical at zid 0,
+unknown values and full consumption. Unknown fields are discarded, so
+re-encoding with an older schema can lose fields. Lenient decoding accepts
+one object and reports bytes consumed. Both modes reject malformed UTF-8
+string values. Lenient mode also limits nesting and slice allocation.
+
+Run `make test` with gzip installed. The tests include 32,034 inputs from
+greenpack-rs/test_vectors/greenpack (Go, Rust and JavaScript), checking
+bytes, lenient results and strict error kinds and offsets. To refresh
+the combined fixture from a sibling checkout run
+`sh test/vectors.sh | gzip -n >test/vectors.gz`. The generated test schemas
+come from greenpack-js/_schemas/{gocompat,deleg3} with class names
+Gocompat and Deleg3.
