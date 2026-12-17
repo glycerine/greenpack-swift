@@ -79,6 +79,7 @@ extension Reader {
                 else { try skipLenient() }
                 continue
             }
+            if badString != nil && seen[index] { mayOverwrite = true }
             let f = fields[index]
             let value = try read(f.type, result[f.name], depth + 1)
             try canonical(!value.empty, at)

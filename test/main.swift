@@ -52,5 +52,6 @@ while let line = readLine() {
     n += 1
     try vector(line, n)
 }
-check(n == 32034, "incomplete vectors")
+let expected = CommandLine.arguments.dropFirst().first.flatMap { Int($0) } ?? 32034
+check(n == expected, "incomplete vectors")
 print("\(n) inputs passed both modes")

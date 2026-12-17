@@ -30,6 +30,11 @@ func unitTests() throws {
     try expectFailure("Type") { _ = try pair.encode("Pair", ["A": .uint(256), "S": .string("")]) }
     let times: Record = ["Dur": .duration(.min), "At": .time(seconds: .min, nanos: 999999999)]
     check(try pair.decodeStrict("Times", pair.encode("Times", times)) == times, "extensions")
+    var twice = unhex("82ab535f7a696430315f737472a1ffab535f7a696430315f737472a178")
+    check(try pair.decodeLenient("Pair", twice).value["S"] == .string("x"), "overwritten")
+    try expectFailure("Utf8") { _ = try pair.decodeStrict("Pair", twice) }
+    twice[twice.count-1] = 255
+    try expectFailure("Utf8") { _ = try pair.decodeLenient("Pair", twice) }
     let later = Greenpack(["A 1 X:X_zid00_u64:u64"])
     let old = Greenpack(["A 0"])
     var msg = try later.encode("A", ["X": .uint(42)])

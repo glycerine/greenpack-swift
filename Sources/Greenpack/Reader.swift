@@ -5,6 +5,8 @@ final class Reader {
     let strict: Bool
     var pos = 0
     var badString: Int?
+    var mayOverwrite = false
+    var replacement = ""
     var budget: Int
 
     init(_ codec: Greenpack, _ bytes: [UInt8], _ strict: Bool) {
@@ -74,7 +76,7 @@ final class Reader {
         if s.utf8.elementsEqual(source) { return s }
         if strict { throw Failure("Utf8", at) }
         if badString == nil { badString = at }
-        return ""
+        return replacement
     }
 
     func time() throws -> Value {

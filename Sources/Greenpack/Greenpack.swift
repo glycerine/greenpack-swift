@@ -151,7 +151,14 @@ public final class Greenpack {
     public func decodeLenient(_ name: String, _ bytes: [UInt8]) throws -> (value: Record, consumed: Int) {
         let r = Reader(self, bytes, false)
         let v = try r.record(name, [:], 0)
-        if let p = r.badString { throw Failure("Utf8", p) }
+        if let p = r.badString {
+            guard r.mayOverwrite else { throw Failure("Utf8", p) }
+            // A later key can overwrite bad text. Only on malformed input,
+            // replay with a distinct replacement to see if any survived.
+            let probe = Reader(self, bytes, false)
+            probe.replacement = "x"
+            if try probe.record(name, [:], 0) != v { throw Failure("Utf8", p) }
+        }
         return (v, r.pos)
     }
 }
